@@ -109,7 +109,7 @@
     <section class="panel">
       <div class="table-wrap">
         <table>
-          <thead><tr><th>الصورة</th><th>الصنف</th><th>القسم</th><th>السعر (ج.م)</th><th>إجراءات</th></tr></thead>
+          <thead><tr><th>الصنف</th><th>القسم</th><th>السعر (ج.م)</th><th>إجراءات</th></tr></thead>
           <tbody id="productsBody"></tbody>
         </table>
       </div>
@@ -167,7 +167,7 @@
       $("#statVisible").textContent = filtered.length;
       $("#productsBody").innerHTML = filtered.length ? filtered.map(({ p, idx }) => `
         <tr>
-          <td>${p.image ? `<img class="thumb" src="${p.image}" alt="${p.name}" loading="lazy">` : `<div class="thumb"></div>`}</td>
+          
           <td><strong>${p.name}</strong><br><small style="color:#6c625f">${p.id}</small></td>
           <td><span class="cat-pill">${p.category}</span></td>
           <td><input class="price-input" type="number" step="0.5" min="0" value="${p.price ?? ""}" placeholder="عند الطلب" data-price-idx="${idx}"></td>
@@ -175,7 +175,7 @@
             <button type="button" class="btn btn-light btn-sm" data-edit-idx="${idx}">تعديل</button>
             <button type="button" class="btn btn-danger btn-sm" data-del-idx="${idx}">حذف</button>
           </td>
-        </tr>`).join("") : `<tr><td colspan="5" style="text-align:center;color:#6c625f;padding:24px">لا توجد أصناف مطابقة.</td></tr>`;
+        </tr>`).join("") : `<tr><td colspan="4" style="text-align:center;color:#6c625f;padding:24px">لا توجد أصناف مطابقة.</td></tr>`;
     }
     async function loadProducts() {
       try {
@@ -192,12 +192,12 @@
         const p = data.products[idx];
         $("#modalTitle").textContent = "تعديل الصنف";
         $("#fId").value = p.id; $("#fName").value = p.name; $("#fCategory").value = p.category;
-        $("#fPrice").value = p.price ?? ""; $("#fDesc").value = p.description || ""; $("#fImage").value = p.image || "";
+        $("#fPrice").value = p.price ?? ""; $("#fDesc").value = p.description || ""; 
       } else {
         $("#modalTitle").textContent = "إضافة صنف جديد";
         $("#fId").value = "item-" + Date.now().toString().slice(-4);
         $("#fName").value = ""; $("#fCategory").value = data.categories[1] || "";
-        $("#fPrice").value = ""; $("#fDesc").value = ""; $("#fImage").value = "https://raw.githubusercontent.com/mofadle00-commits/tifa-menu/main/assets/logo.jpg";
+        $("#fPrice").value = ""; $("#fDesc").value = ""; 
       }
       $("#productModal").classList.add("open");
     }
@@ -263,7 +263,7 @@
       e.preventDefault();
       const idx = Number($("#editIndex").value);
       const raw = $("#fPrice").value.trim();
-      const item = { id: $("#fId").value.trim(), name: $("#fName").value.trim(), category: $("#fCategory").value, price: raw === "" ? null : Number(raw), description: $("#fDesc").value.trim(), image: $("#fImage").value.trim() };
+      const item = { id: $("#fId").value.trim(), name: $("#fName").value.trim(), category: $("#fCategory").value, price: raw === "" ? null : Number(raw), description: $("#fDesc").value.trim(), image: "" };
       if (idx >= 0) data.products[idx] = item; else data.products.push(item);
       setDirty(true); closeModal(); renderTable();
     });
