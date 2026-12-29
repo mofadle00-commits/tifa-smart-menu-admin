@@ -34,7 +34,7 @@
     .stat strong{font-size:1.35rem;color:var(--red)}
     .toolbar{display:grid;grid-template-columns:1fr 220px auto;gap:10px;align-items:center}
     @media(max-width:720px){.toolbar{grid-template-columns:1fr}}
-    input,select{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:10px;font:inherit;font-size:.95rem;background:#fff;color:var(--text)}
+    input,select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:9px;font:inherit;font-size:.92rem;background:#fff;color:var(--text)}
     .token-row{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;margin-top:8px}
     @media(max-width:680px){.token-row{grid-template-columns:1fr}}
     .hint{color:var(--muted);font-size:.84rem;margin:6px 0 0}
@@ -45,17 +45,21 @@
     .status.info{background:#eef4ff;color:#1d4ed8;border:1px solid #c7d9ff}
     .table-wrap{overflow-x:auto}
     table{width:100%;border-collapse:collapse;min-width:640px}
-    th,td{text-align:right;padding:10px 8px;border-bottom:1px solid var(--border);vertical-align:middle}
+    th,td{text-align:right;padding:10px 8px;border-bottom:1px solid var(--border);vertical-align:top}
     th{color:var(--muted);font-size:.82rem;font-weight:700;background:#faf8f7}
-    .thumb{width:48px;height:48px;border-radius:10px;object-fit:cover;background:#eee;display:block}
-    .price-input{width:110px;text-align:center;font-weight:700}
+    .price-input{width:95px;text-align:center;font-weight:700;padding:6px 8px}
+    .variant-cell{display:flex;flex-direction:column;gap:6px}
+    .variant-inline{display:flex;align-items:center;gap:8px}
+    .variant-inline span{font-size:.83rem;color:#4f4643;min-width:110px}
     .dirty-banner{background:#fff8e6;border:1px solid #f2d28b;color:#8a5a00;padding:10px 14px;border-radius:10px;margin-bottom:14px;display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
     .dirty-banner.show{display:flex}
-    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:50;overflow-y:auto}
     .modal-backdrop.open{display:flex}
-    .modal{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:460px}
+    .modal{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:500px;max-height:92vh;overflow-y:auto}
     .field{margin-bottom:12px}
     .field label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px;font-weight:600}
+    .variants-editor{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+    .variant-edit-row{display:grid;grid-template-columns:1fr 110px auto;gap:6px;align-items:center}
     .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
     .cat-pill{display:inline-block;background:#f3efed;color:#4f4643;padding:3px 9px;border-radius:999px;font-size:.8rem;white-space:nowrap}
   </style>
@@ -109,7 +113,7 @@
     <section class="panel">
       <div class="table-wrap">
         <table>
-          <thead><tr><th>الصنف</th><th>القسم</th><th>السعر (ج.م)</th><th>إجراءات</th></tr></thead>
+          <thead><tr><th>الصنف</th><th>القسم</th><th>الأحجام والأسعار (ج.م)</th><th>إجراءات</th></tr></thead>
           <tbody id="productsBody"></tbody>
         </table>
       </div>
@@ -124,9 +128,14 @@
         <div class="field"><label for="fId">كود الصنف</label><input id="fId" required></div>
         <div class="field"><label for="fName">اسم الصنف</label><input id="fName" required></div>
         <div class="field"><label for="fCategory">القسم</label><select id="fCategory" required></select></div>
-        <div class="field"><label for="fPrice">السعر (اتركه فارغاً لـ "عند الطلب")</label><input id="fPrice" type="number" step="0.5" min="0"></div>
         <div class="field"><label for="fDesc">وصف مختصر</label><input id="fDesc"></div>
-        <div class="field"><label for="fImage">مسار الصورة</label><input id="fImage" placeholder="https://raw.githubusercontent.com/mofadle00-commits/tifa-menu/main/assets/kofta_sandwich.jpg"></div>
+        <div class="field">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <label style="margin:0">الأحجام والأسعار (ج.م)</label>
+            <button type="button" class="btn btn-light btn-sm" id="addVariantBtn">+ إضافة حجم</button>
+          </div>
+          <div class="variants-editor" id="variantsEditor"></div>
+        </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-light" id="cancelModalBtn">إلغاء</button>
           <button type="submit" class="btn btn-primary">حفظ الصنف</button>
@@ -143,6 +152,10 @@
     let data = { categories: ["الكل"], products: [] };
     const $ = s => document.querySelector(s);
 
+    function getPrices(p) {
+      if (Array.isArray(p.prices) && p.prices.length) return p.prices;
+      return [{ label: "", price: p.price ?? null }];
+    }
     function showStatus(msg, type = "info") {
       const box = $("#statusBox");
       box.textContent = msg;
@@ -165,17 +178,23 @@
       $("#statTotal").textContent = data.products.length;
       $("#statCats").textContent = Math.max(0, data.categories.length - 1);
       $("#statVisible").textContent = filtered.length;
-      $("#productsBody").innerHTML = filtered.length ? filtered.map(({ p, idx }) => `
-        <tr>
-          
+      $("#productsBody").innerHTML = filtered.length ? filtered.map(({ p, idx }) => {
+        const list = getPrices(p);
+        const priceHtml = `<div class="variant-cell">${list.map((v, vIdx) => `
+          <div class="variant-inline">
+            ${list.length > 1 || v.label ? `<span>${v.label || "سعر"}</span>` : ""}
+            <input class="price-input" type="number" step="0.5" min="0" value="${v.price ?? ""}" placeholder="عند الطلب" data-price-idx="${idx}" data-var-idx="${vIdx}">
+          </div>`).join("")}</div>`;
+        return `<tr>
           <td><strong>${p.name}</strong><br><small style="color:#6c625f">${p.id}</small></td>
           <td><span class="cat-pill">${p.category}</span></td>
-          <td><input class="price-input" type="number" step="0.5" min="0" value="${p.price ?? ""}" placeholder="عند الطلب" data-price-idx="${idx}"></td>
-          <td>
+          <td>${priceHtml}</td>
+          <td style="white-space:nowrap">
             <button type="button" class="btn btn-light btn-sm" data-edit-idx="${idx}">تعديل</button>
             <button type="button" class="btn btn-danger btn-sm" data-del-idx="${idx}">حذف</button>
           </td>
-        </tr>`).join("") : `<tr><td colspan="4" style="text-align:center;color:#6c625f;padding:24px">لا توجد أصناف مطابقة.</td></tr>`;
+        </tr>`;
+      }).join("") : `<tr><td colspan="4" style="text-align:center;color:#6c625f;padding:24px">لا توجد أصناف مطابقة.</td></tr>`;
     }
     async function loadProducts() {
       try {
@@ -186,18 +205,31 @@
         showStatus("تم تحميل " + data.products.length + " صنف بنجاح.", "ok");
       } catch (err) { showStatus("تعذر تحميل products.json: " + err.message, "err"); }
     }
+    function addVariantRow(label = "", price = "") {
+      const row = document.createElement("div");
+      row.className = "variant-edit-row";
+      row.innerHTML = `
+        <input type="text" class="v-label" placeholder="اسم الحجم (مثال: صغير / كبير)" value="${label}">
+        <input type="number" step="0.5" min="0" class="v-price" placeholder="السعر" value="${price ?? ""}">
+        <button type="button" class="btn btn-danger btn-sm v-remove">×</button>`;
+      row.querySelector(".v-remove").addEventListener("click", () => row.remove());
+      $("#variantsEditor").appendChild(row);
+    }
     function openModal(idx = -1) {
       $("#editIndex").value = String(idx);
+      $("#variantsEditor").innerHTML = "";
       if (idx >= 0) {
         const p = data.products[idx];
         $("#modalTitle").textContent = "تعديل الصنف";
         $("#fId").value = p.id; $("#fName").value = p.name; $("#fCategory").value = p.category;
-        $("#fPrice").value = p.price ?? ""; $("#fDesc").value = p.description || ""; 
+        $("#fDesc").value = p.description || "";
+        getPrices(p).forEach(v => addVariantRow(v.label || "", v.price ?? ""));
       } else {
         $("#modalTitle").textContent = "إضافة صنف جديد";
         $("#fId").value = "item-" + Date.now().toString().slice(-4);
         $("#fName").value = ""; $("#fCategory").value = data.categories[1] || "";
-        $("#fPrice").value = ""; $("#fDesc").value = ""; 
+        $("#fDesc").value = "";
+        addVariantRow("", "");
       }
       $("#productModal").classList.add("open");
     }
@@ -231,6 +263,7 @@
     $("#searchInput").addEventListener("input", renderTable);
     $("#categoryFilter").addEventListener("change", renderTable);
     $("#addProductBtn").addEventListener("click", () => openModal(-1));
+    $("#addVariantBtn").addEventListener("click", () => addVariantRow("", ""));
     $("#cancelModalBtn").addEventListener("click", closeModal);
     $("#publishBtn").addEventListener("click", publishToGitHub);
     $("#publishBannerBtn").addEventListener("click", publishToGitHub);
@@ -246,8 +279,16 @@
     $("#clearTokenBtn").addEventListener("click", () => { localStorage.removeItem(TOKEN_KEY); $("#tokenInput").value = ""; });
     $("#productsBody").addEventListener("change", e => {
       const inp = e.target.closest("[data-price-idx]"); if (!inp) return;
+      const idx = Number(inp.dataset.priceIdx);
+      const vIdx = Number(inp.dataset.varIdx);
       const raw = inp.value.trim();
-      data.products[Number(inp.dataset.priceIdx)].price = raw === "" ? null : Number(raw);
+      const val = raw === "" ? null : Number(raw);
+      if (!Array.isArray(data.products[idx].prices) || !data.products[idx].prices.length) {
+        data.products[idx].prices = [{ label: "", price: val }];
+      } else {
+        data.products[idx].prices[vIdx].price = val;
+      }
+      data.products[idx].price = data.products[idx].prices[0].price;
       setDirty(true);
     });
     $("#productsBody").addEventListener("click", e => {
@@ -262,8 +303,21 @@
     $("#productForm").addEventListener("submit", e => {
       e.preventDefault();
       const idx = Number($("#editIndex").value);
-      const raw = $("#fPrice").value.trim();
-      const item = { id: $("#fId").value.trim(), name: $("#fName").value.trim(), category: $("#fCategory").value, price: raw === "" ? null : Number(raw), description: $("#fDesc").value.trim(), image: "" };
+      const rows = [...document.querySelectorAll("#variantsEditor .variant-edit-row")];
+      const prices = rows.map(r => {
+        const raw = r.querySelector(".v-price").value.trim();
+        return { label: r.querySelector(".v-label").value.trim(), price: raw === "" ? null : Number(raw) };
+      });
+      if (!prices.length) prices.push({ label: "", price: null });
+      const item = {
+        id: $("#fId").value.trim(),
+        name: $("#fName").value.trim(),
+        category: $("#fCategory").value,
+        price: prices[0].price,
+        prices,
+        image: "",
+        description: $("#fDesc").value.trim()
+      };
       if (idx >= 0) data.products[idx] = item; else data.products.push(item);
       setDirty(true); closeModal(); renderTable();
     });
