@@ -62,6 +62,12 @@
     .variant-edit-row{display:grid;grid-template-columns:1fr 110px auto;gap:6px;align-items:center}
     .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
     .cat-pill{display:inline-block;background:#f3efed;color:#4f4643;padding:3px 9px;border-radius:999px;font-size:.8rem;white-space:nowrap}
+    .cats-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .cat-chip{display:inline-flex;align-items:center;gap:6px;background:#faf8f7;border:1px solid var(--border);border-radius:999px;padding:4px 8px 4px 10px;font-size:.85rem;font-weight:600}
+    .cat-chip button{border:0;background:transparent;cursor:pointer;font-size:.82rem;padding:2px 4px;border-radius:6px;color:var(--muted)}
+    .cat-chip button:hover{background:#ece6e3;color:var(--text)}
+    .cat-chip .cat-del{color:#b42318}
+    .cat-add-row{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
   </style>
 </head>
 <body>
@@ -100,6 +106,15 @@
         <button type="button" class="btn btn-light" id="saveTokenBtn">حفظ المفتاح</button>
         <button type="button" class="btn btn-danger" id="clearTokenBtn">مسح</button>
       </div>
+    </section>
+
+    <section class="panel">
+      <b>إدارة الأقسام</b>
+      <div class="cat-add-row">
+        <input id="newCatInput" type="text" placeholder="اسم القسم الجديد (مثال: المشروبات أو الحلويات)">
+        <button type="button" class="btn btn-primary" id="addCatBtn">+ إضافة قسم</button>
+      </div>
+      <div class="cats-list" id="catsList"></div>
     </section>
 
     <section class="panel">
@@ -168,6 +183,15 @@
       filter.innerHTML = data.categories.map(c => `<option value="${c}">${c}</option>`).join("");
       if (data.categories.includes(cur)) filter.value = cur;
       $("#fCategory").innerHTML = data.categories.slice(1).map(c => `<option value="${c}">${c}</option>`).join("");
+      const catsList = $("#catsList");
+      if (catsList) {
+        catsList.innerHTML = data.categories.slice(1).map((c, i) => `
+          <span class="cat-chip">
+            <span>${c}</span>
+            <button type="button" data-rename-cat="${i + 1}" title="تعديل اسم القسم">&#9998;</button>
+            <button type="button" class="cat-del" data-del-cat="${i + 1}" title="حذف القسم">&#10005;</button>
+          </span>`).join("");
+      }
     }
     function renderTable() {
       const q = $("#searchInput").value.trim().toLowerCase();
@@ -263,6 +287,39 @@
     $("#searchInput").addEventListener("input", renderTable);
     $("#categoryFilter").addEventListener("change", renderTable);
     $("#addProductBtn").addEventListener("click", () => openModal(-1));
+    $("#addCatBtn").addEventListener("click", () => {
+      const name = $("#newCatInput").value.trim();
+      if (!name) return;
+      if (data.categories.includes(name)) { showStatus("هذا القسم موجود بالفعل.", "err"); return; }
+      data.categories.push(name);
+      $("#newCatInput").value = "";
+      setDirty(true);
+      renderFilters();
+      renderTable();
+    });
+    $("#catsList").addEventListener("click", e => {
+      const renBtn = e.target.closest("[data-rename-cat]");
+      if (renBtn) {
+        const idx = Number(renBtn.dataset.renameCat);
+        const oldName = data.categories[idx];
+        const newName = prompt("اسم القسم الجديد:", oldName);
+        if (!newName || !newName.trim() || newName.trim() === oldName) return;
+        const clean = newName.trim();
+        data.categories[idx] = clean;
+        data.products.forEach(p => { if (p.category === oldName) p.category = clean; });
+        setDirty(true); renderFilters(); renderTable();
+        return;
+      }
+      const delBtn = e.target.closest("[data-del-cat]");
+      if (delBtn) {
+        const idx = Number(delBtn.dataset.delCat);
+        const name = data.categories[idx];
+        const count = data.products.filter(p => p.category === name).length;
+        if (!confirm(count ? `القسم "${name}" فيه ${count} أصناف. هل أنت متأكد من حذفه؟` : `حذف القسم "${name}"؟`)) return;
+        data.categories.splice(idx, 1);
+        setDirty(true); renderFilters(); renderTable();
+      }
+    });
     $("#addVariantBtn").addEventListener("click", () => addVariantRow("", ""));
     $("#cancelModalBtn").addEventListener("click", closeModal);
     $("#publishBtn").addEventListener("click", publishToGitHub);
